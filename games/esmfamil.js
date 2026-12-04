@@ -63,6 +63,7 @@ module.exports = function esmfamil(ctx) {
       answers: {},         // pid -> {cat: text}
       challenges: {},      // `${pid}|${cat}` -> [voterIds]
       overrides: {},       // `${pid}|${cat}` -> 'accept' | 'reject'
+      manualPoints: {},    // `${pid}|${cat}` -> points the host set by hand (e.g. a misspelt duplicate)
       reviewIndex: 0,
       roundScores: null,   // pid -> {cat: points}
       totals: {},
@@ -110,13 +111,24 @@ module.exports = function esmfamil(ctx) {
       (groups[key] = groups[key] || []).push(p);
     }
     const points = {};
+    const manual = {};
     const mult = cat === g.golden ? 2 : 1;
     for (const p of g.participants) {
       if (!verdicts[p].valid) points[p] = 0;
       else if (valid.length === 1) points[p] = 20 * mult;
       else points[p] = (groups[answerKey(verdicts[p].text)].length > 1 ? 5 : 10) * mult;
+      // The host's hand-set points win (only on a written answer). They change
+      // just this answer's score — grouping for the others stays as judged.
+      const m = (g.manualPoints || {})[`${p}|${cat}`];
+      if (m !== undefined && verdicts[p].text) { points[p] = m; manual[p] = true; }
     }
-    return { verdicts, points, groups, validCount: valid.length };
+    return { verdicts, points, manual, groups, validCount: valid.length };
+  }
+
+  function counts(pid, cat) {
+    const m = (g.manualPoints || {})[`${pid}|${cat}`];
+    const v = judge(pid, cat);
+    return m !== undefined && v.text ? m > 0 : v.valid;
   }
 
   function computeRound() {
@@ -167,6 +179,7 @@ module.exports = function esmfamil(ctx) {
     g.answers = Object.fromEntries(ids.map(p => [p, {}]));
     g.challenges = {};
     g.overrides = {};
+    g.manualPoints = {};
     g.reviewIndex = 0;
     g.roundScores = null;
     g.stopBy = null;
@@ -201,7 +214,7 @@ module.exports = function esmfamil(ctx) {
     // Calling STOP pays off only if every answer you rushed in holds up.
     g.lastBonus = {};
     const s = g.stopBy;
-    if (g.settings.stopBonus && s && g.participants.includes(s) && g.settings.categories.every(c => judge(s, c).valid)) g.lastBonus[s] = STOP_BONUS;
+    if (g.settings.stopBonus && s && g.participants.includes(s) && g.settings.categories.every(c => counts(s, c))) g.lastBonus[s] = STOP_BONUS;
     const roundTotals = {};
     for (const p of g.participants) {
       const sum = Object.values(g.roundScores[p]).reduce((a, b) => a + b, 0) + (g.lastBonus[p] || 0);
@@ -259,7 +272,7 @@ module.exports = function esmfamil(ctx) {
     const inReview = g.status === 'review';
     if (inReview) {
       const cat = g.settings.categories[g.reviewIndex];
-      const { verdicts, points, groups, validCount } = scoreCategory(cat);
+      const { verdicts, points, manual, groups, validCount } = scoreCategory(cat);
       base.review = {
         cat,
         golden: cat === g.golden,
@@ -270,8 +283,9 @@ module.exports = function esmfamil(ctx) {
           id: p,
           name: ctx.name(p),
           text: verdicts[p].text,
-          valid: verdicts[p].valid,
-          reason: verdicts[p].reason,
+          valid: manual[p] ? points[p] > 0 : verdicts[p].valid,
+          reason: manual[p] ? (points[p] > 0 ? null : 'host') : verdicts[p].reason,
+          manual: !!manual[p],
           challenges: verdicts[p].challengers.length,
           challengedByMe: role === 'player' && verdicts[p].challengers.includes(pid),
           override: verdicts[p].override,
@@ -288,8 +302,8 @@ module.exports = function esmfamil(ctx) {
       base.answers = g.answers;
       if (inReview || g.status === 'scores') {
         base.allVerdicts = Object.fromEntries(g.settings.categories.map(cat => {
-          const { verdicts, points } = scoreCategory(cat);
-          return [cat, Object.fromEntries(g.participants.map(p => [p, { text: verdicts[p].text, valid: verdicts[p].valid, reason: verdicts[p].reason, override: verdicts[p].override, challengers: verdicts[p].challengers.length, points: points[p] }]))];
+          const { verdicts, points, manual } = scoreCategory(cat);
+          return [cat, Object.fromEntries(g.participants.map(p => [p, { text: verdicts[p].text, valid: manual[p] ? points[p] > 0 : verdicts[p].valid, reason: verdicts[p].reason, override: verdicts[p].override, manual: !!manual[p], challengers: verdicts[p].challengers.length, points: points[p], mult: cat === g.golden ? 2 : 1 }]))];
         }));
       }
     }
@@ -301,6 +315,18 @@ module.exports = function esmfamil(ctx) {
   }
 
   // ---------- events ----------
+
+  function rescoreOrBroadcast() {
+    if (g.status === 'scores') {
+      // Correcting a call after the round was scored: re-score it in place.
+      const last = g.history[g.history.length - 1];
+      for (const p of g.participants) g.totals[p] = (g.totals[p] || 0) - (last.scores[p] || 0);
+      g.history.pop();
+      finishReview();
+      return;
+    }
+    ctx.broadcast();
+  }
 
   const handlers = {
     'host:esmfamil:settings': (who, patch) => {
@@ -385,15 +411,21 @@ module.exports = function esmfamil(ctx) {
       const k = `${target}|${cat}`;
       if (verdict === 'accept' || verdict === 'reject') g.overrides[k] = verdict;
       else delete g.overrides[k];
-      if (g.status === 'scores') {
-        // Correcting a call after the round was scored: re-score it in place.
-        const last = g.history[g.history.length - 1];
-        for (const p of g.participants) g.totals[p] = (g.totals[p] || 0) - (last.scores[p] || 0);
-        g.history.pop();
-        finishReview();
-        return;
+      delete g.manualPoints[k]; // a ✓/✗ goes back to automatic points
+      rescoreOrBroadcast();
+    },
+    // Set one answer's points by hand (null = automatic again).
+    'host:esmfamil:points': ({}, { target, cat, points }) => {
+      if (g.status !== 'review' && g.status !== 'scores') return;
+      if (!g.participants.includes(target) || !g.settings.categories.includes(cat)) return;
+      const k = `${target}|${cat}`;
+      if (points === null || points === undefined || points === '') delete g.manualPoints[k];
+      else {
+        const n = Number(points);
+        if (!Number.isInteger(n) || n < 0 || n > 100) return;
+        g.manualPoints[k] = n;
       }
-      ctx.broadcast();
+      rescoreOrBroadcast();
     },
     'host:esmfamil:reviewNav': ({}, { dir }) => {
       if (g.status !== 'review') return;

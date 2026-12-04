@@ -348,6 +348,7 @@
   }
 
   // =============== host ===============
+  let ptsEdit = null; // "pid|cat" of the answer whose points the host is setting by hand
   const host = {
     mount(root) {
       root.innerHTML = '<div class="host-grid" id="ef-host"></div>';
@@ -363,7 +364,11 @@
           Hub.emit('host:esmfamil:settings', { categories: cats });
         }
         const j = e.target.closest('[data-judge]');
-        if (j) Hub.emit('host:esmfamil:judge', JSON.parse(j.dataset.judge));
+        if (j) { ptsEdit = null; Hub.emit('host:esmfamil:judge', JSON.parse(j.dataset.judge)); }
+        const pe = e.target.closest('[data-pts-edit]');
+        if (pe) { ptsEdit = ptsEdit === pe.dataset.ptsEdit ? null : pe.dataset.ptsEdit; host.update(Hub.state); }
+        const pv = e.target.closest('[data-pts]');
+        if (pv) { ptsEdit = null; Hub.emit('host:esmfamil:points', JSON.parse(pv.dataset.pts)); }
       });
       root.addEventListener('change', (e) => {
         if (e.target.id === 'ef-letter-mode') Hub.emit('host:esmfamil:settings', { letterMode: e.target.value });
@@ -448,7 +453,7 @@
           <section class="h-card span2 h-hero">
             <div class="h-live-head"><div class="ef-paper ef-letter-sm ${g.settings.alphabet}">${esc(g.letter)}</div>
               <div><h2>${st === 'review' ? `Checking: ${CAT_EMOJI[curCat]} ${esc(HUB_STRINGS.en[`ef.cat.${curCat}`])} (${g.reviewIndex + 1}/${cats.length})` : `Round ${g.round} scored`}</h2>
-              <p class="muted small">${st === 'review' ? 'Players can 👎 answers on their phones: rejected once half of the other players object (and at least 2). Your ✓/✗ overrides everything.' : 'Spotted a bad call? Tap ✓/✗ — the round re-scores instantly.'}</p></div></div>
+              <p class="muted small">${st === 'review' ? 'Players can 👎 answers on their phones: rejected once half of the other players object (and at least 2). Your ✓/✗ overrides everything. Tap a score (✎) to set its points by hand, e.g. a misspelt duplicate.' : 'Spotted a bad call? Tap ✓/✗ or a score (✎) — the round re-scores instantly.'}</p></div></div>
             ${st === 'scores' && moreRounds ? `${alphaPick}${g.settings.letterMode === 'host' ? letterGrid() : ''}` : ''}
             <div class="h-btns">
               ${st === 'review' ? `<button data-emit="host:esmfamil:reviewNav" data-args='{"dir":-1}' ${g.reviewIndex === 0 ? 'disabled' : ''}>◀ Previous</button>
@@ -464,8 +469,13 @@
               if (!x) return '<td></td>';
               const args = esc(JSON.stringify({ target: p.id, cat: c, verdict: x.override === 'accept' ? null : 'accept' }));
               const argsR = esc(JSON.stringify({ target: p.id, cat: c, verdict: x.override === 'reject' ? null : 'reject' }));
+              const key = `${p.id}|${c}`;
+              // Points by hand: e.g. a misspelt "Tehrn" next to someone's "Tehran" should be 5, not 10.
+              const choices = [0, 5, 10, 20].map(n => n * (x.mult || 1));
+              const ptsPicker = ptsEdit === key && x.text ? `<span class="hg-pts-pick">${choices.map(n => `<button class="${x.manual && x.points === n ? 'on' : ''}" data-pts="${esc(JSON.stringify({ target: p.id, cat: c, points: n }))}">${n}</button>`).join('')}<button class="${x.manual ? '' : 'on'}" data-pts="${esc(JSON.stringify({ target: p.id, cat: c, points: null }))}" title="Back to automatic scoring">Auto</button></span>` : '';
               return `<td class="${x.valid ? 'ok' : 'bad'} ${c === curCat ? 'cur' : ''}"><span class="hg-text" dir="auto">${esc(x.text || '—')}</span>
-                <span class="hg-meta">${x.valid ? `+${x.points}` : '0'}${x.challengers ? ` · 👎${x.challengers}` : ''}${x.reason && !x.valid ? ` · ${x.reason}` : ''}</span>
+                <span class="hg-meta">${x.text ? `<button class="hg-pts ${x.manual ? 'manual' : ''}" data-pts-edit="${esc(key)}" title="Set the points by hand">${x.points > 0 ? `+${x.points}` : '0'}${x.manual ? ' ✋' : ''} ✎</button>` : '0'}${x.challengers ? ` · 👎${x.challengers}` : ''}${x.reason && !x.valid && !x.manual ? ` · ${x.reason}` : ''}</span>
+                ${ptsPicker}
                 ${x.text ? `<span class="hg-btns"><button class="${x.override === 'accept' ? 'on' : ''}" data-judge="${args}">✓</button><button class="${x.override === 'reject' ? 'on' : ''}" data-judge="${argsR}">✗</button></span>` : ''}</td>`;
             }).join('')}</tr>`).join('')}
             </tbody></table></div>
