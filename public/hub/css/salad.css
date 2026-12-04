@@ -150,3 +150,4 @@ html[dir="rtl"] .sb-writer { padding: 0.2rem 0.2rem 0.2rem 0.6rem; }
 /* ---------- host ---------- */
 .sb-host-flag { padding: 10px 14px; border-radius: 12px; background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.5); font-weight: 700; }
 .sb-ok { color: var(--good); }
+.sb-rival-msg { font-size: 19px; font-weight: 800; line-height: 1.35; max-width: 30ch; }

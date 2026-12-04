@@ -295,14 +295,17 @@
           document.getElementById('sb-got').textContent = num(g.gotThisTurn);
           return;
         }
-        Hub.screen(el, 'play-rival' + g.turnSeq + Hub.lang, `<div class="pm-ph-watch watching">
+        // The other team: by default no word, just the rule to police and a Foul button.
+        const seen = g.settings.rivalsSeeWord;
+        Hub.screen(el, 'play-rival' + g.turnSeq + seen + Hub.lang, `<div class="pm-ph-watch watching">
           <span class="pm-ph-time big" data-ends="${g.endsAt}"></span>
-          <p class="eyebrow">${esc(t('sb.theyAreGiving', { name: g.giver ? g.giver.name : '' }))}</p>
-          <div class="pm-word-card small" id="sb-word"></div>
+          ${seen ? `<p class="eyebrow">${esc(t('sb.theyAreGiving', { name: g.giver ? g.giver.name : '' }))}</p>
+          <div class="pm-word-card small" id="sb-word"></div>`
+            : `<div class="gp-big-ico">🤫</div><p class="sb-rival-msg">${esc(t('sb.rivalWatch', { name: g.giver ? g.giver.name : '' }))}</p>`}
           <p class="sb-police">${ROUND_EMOJI[g.round]} ${esc(roundRule(g.round))}</p>
           <button class="sb-flag-btn" data-sb="flag">🚩 ${esc(t('sb.flagBtn'))}</button>
           <p class="pm-ph-got">✅ <b id="sb-got"></b></p></div>`);
-        Hub.screen(document.getElementById('sb-word'), g.word || '', `<b dir="auto">${esc(g.word || '')}</b>`);
+        if (seen) Hub.screen(document.getElementById('sb-word'), g.word || '', `<b dir="auto">${esc(g.word || '')}</b>`);
         document.getElementById('sb-got').textContent = num(g.gotThisTurn);
         return;
       }
@@ -372,6 +375,7 @@
               ${UI.hostField('Teams', UI.numberInput('teamCount', g.settings.teamCount, 2, 4))}
               ${UI.hostField('Extra words from the app', UI.numberInput('bankWords', g.settings.bankWords, 0, 40, 5), 'Tops up the bowl (follows the TV language)')}
             </div>
+            ${UI.toggle('rivalsSeeWord', g.settings.rivalsSeeWord, '👀 The other team sees the word', 'Off: only the clue-giver has the word. On: the other team sees it too, to catch fouls (but anyone could just read it out)')}
             ${UI.toggle('carryOver', g.settings.carryOver, '⏩ Leftover time carries over', 'When the bowl runs dry mid-turn, the same giver starts the next round with the seconds they had left')}
             <h3>Rounds <span class="muted small">(in this order, tap to switch on/off)</span></h3>
             <div class="cat-picker">${g.roundsAll.map(r => `<button class="cat-pick ${g.settings.rounds.includes(r) ? 'on' : ''}" data-sbround="${r}">${ROUND_EMOJI[r]} ${esc(HUB_STRINGS.en[`sb.round.${r}`])} <span class="fa-name">${esc(HUB_STRINGS.fa[`sb.round.${r}`])}</span></button>`).join('')}</div>

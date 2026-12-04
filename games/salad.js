@@ -43,6 +43,9 @@ module.exports = function salad(ctx) {
       status: 'lobby',          // lobby | ready | playing | turnEnd | roundEnd | final
       settings: g ? g.settings : {
         wordsEach: 4, seconds: 60, passes: 2, teamCount: 2, rounds: DEFAULT_ROUNDS.slice(), bankWords: 0, carryOver: true,
+        // Off by default: only the clue-giver has the word. On, the other teams
+        // see it too (to catch fouls) — but then anyone could just read it out.
+        rivalsSeeWord: false,
       },
       // pid -> [text]: what each player put in the bowl (kept for "play again").
       written: g ? g.written : {},
@@ -311,8 +314,9 @@ module.exports = function salad(ctx) {
     syncTeams(g.teams, ctx.connectedIds(), ctx.allIds());
     const myTeam = pid ? teamOf(pid) : null;
     const isGiver = role === 'player' && pid && pid === g.giver;
-    // The giver and the OTHER teams see the word; the guessing team must not.
-    const seesWord = role === 'host' || isGiver || (role === 'player' && myTeam && myTeam !== g.team);
+    // Only the giver (and the host) see the word — unless the host lets the
+    // OTHER teams see it too. The guessing team never does.
+    const seesWord = role === 'host' || isGiver || (g.settings.rivalsSeeWord && role === 'player' && myTeam && myTeam !== g.team);
     const cur = g.word ? wordById(g.word) : null;
     const showWords = g.status !== 'playing' || role === 'host';
     const written = Object.entries(g.written).filter(([id, l]) => ctx.exists(id) && l.length);
@@ -367,6 +371,7 @@ module.exports = function salad(ctx) {
       if (patch.passes !== undefined) s.passes = clampInt(patch.passes, 0, 5, s.passes);
       if (patch.bankWords !== undefined) s.bankWords = clampInt(patch.bankWords, 0, 40, s.bankWords);
       if (typeof patch.carryOver === 'boolean') s.carryOver = patch.carryOver;
+      if (typeof patch.rivalsSeeWord === 'boolean') s.rivalsSeeWord = patch.rivalsSeeWord;
       if (Array.isArray(patch.rounds)) {
         const r = ROUNDS.filter(x => patch.rounds.includes(x));
         if (r.length) s.rounds = r;

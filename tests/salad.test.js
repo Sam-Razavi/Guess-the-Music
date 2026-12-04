@@ -94,7 +94,7 @@ async function until(fn, ms = 5000) { const e = Date.now() + ms; while (Date.now
   await until(() => G(host).status === 'playing');
   ok(G(giver).word && G(host).word === G(giver).word, 'the giver and host see the word');
   ok(G(mate).word === null && G(tv).word === null, 'the guessing teammate and the TV don\'t');
-  ok(rivals.every(r => G(r).word === G(giver).word), 'the rival team sees it (to police the rule)');
+  ok(G(host).settings.rivalsSeeWord === false && rivals.every(r => G(r).word === null), 'by default the other team doesn\'t see it either (only the giver does)');
   const first = G(giver).word;
   giver.emit('player:salad:correct');
   await sleep(150);
@@ -107,7 +107,7 @@ async function until(fn, ms = 5000) { const e = Date.now() + ms; while (Date.now
   await until(() => G(host).gotThisTurn === 1);
   ok(G(host).scores[team] === 1 && G(host).left === 7 && G(giver).word !== first, '✅: +1, one fewer in the bowl, next word');
   ok(G(tv).turnLog[0].text === null && G(mate).turnLog[0].text === null, 'during the turn the TV and guessers don\'t learn the got words');
-  ok(G(rivals[0]).turnLog[0].text === first, '... the rivals (who saw it) do');
+  ok(G(rivals[0]).turnLog[0].text === null, '... nor do the rivals');
   await sleep(650);
   const before = G(giver).word;
   giver.emit('player:salad:pass');
@@ -180,7 +180,7 @@ async function until(fn, ms = 5000) { const e = Date.now() + ms; while (Date.now
   ok(tv.last.hub.trophies.some(t => t.game === 'salad'), 'the winners go on the trophy shelf');
 
   console.log('\n# play again, removing a player mid-turn');
-  host.emit('host:salad:settings', { bankWords: 5 });
+  host.emit('host:salad:settings', { bankWords: 5, rivalsSeeWord: true });
   await until(() => G(host).bowlTotal === 13);
   ok(G(host).bowlTotal === 13, 'words are kept for the next game; +5 from the app');
   host.emit('host:salad:start');
@@ -189,6 +189,11 @@ async function until(fn, ms = 5000) { const e = Date.now() + ms; while (Date.now
   const g3 = G(host).giver.id;
   host.emit('host:salad:go');
   await until(() => G(host).status === 'playing');
+  const team3 = G(host).team;
+  const rivals3 = P.filter(s => G(s).myTeam && G(s).myTeam !== team3);
+  const mates3 = P.filter(s => G(s).myTeam === team3 && s.last.me.id !== g3);
+  ok(G(host).settings.rivalsSeeWord && rivals3.length && rivals3.every(r => G(r).word === G(host).word), 'with the option on, the other team sees the word (to catch fouls)');
+  ok(mates3.every(m => G(m).word === null) && G(tv).word === null, '... the guessing team and the TV still don\'t');
   host.emit('host:removePlayer', { id: g3 });
   await until(() => G(host).status === 'turnEnd');
   ok(G(host).status === 'turnEnd', 'the giver is removed mid-turn: the turn ends');
