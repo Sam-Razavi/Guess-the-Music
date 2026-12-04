@@ -11,4 +11,6 @@ window.HUB_GAMES = [
   { id: 'spy',        art: ['🕵️', '🗺️', '❓'], grad: ['#0d9488', '#1d4ed8'], players: '3+',   mins: '15' },
   { id: 'draw',       art: ['🎨', '✏️', '🖼️'], grad: ['#f59e0b', '#06b6d4'], players: '3+',   mins: '20' },
   { id: 'truths',     art: ['🤥', '✌️', '🕵️'], grad: ['#f97316', '#7c3aed'], players: '3+',   mins: '15' },
+  { id: 'salad',      art: ['🥗', '🥣', '📝'], grad: ['#84cc16', '#0d9488'], players: '4+',   mins: '25' },
+  { id: 'telephone',  art: ['📞', '✏️', '😂'], grad: ['#22d3ee', '#f97316'], players: '3–12', mins: '20' },
 ];

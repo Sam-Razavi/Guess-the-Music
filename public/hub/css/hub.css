@@ -47,6 +47,10 @@ body[data-game="mafia"] .aurora-blob.b1 { background: radial-gradient(circle, rg
 body[data-game="mafia"] .aurora-blob.b2 { background: radial-gradient(circle, rgba(49, 46, 129, 0.45), transparent 62%); }
 body[data-game="spy"] .aurora-blob.b1 { background: radial-gradient(circle, rgba(13, 148, 136, 0.34), transparent 62%); }
 body[data-game="spy"] .aurora-blob.b2 { background: radial-gradient(circle, rgba(29, 78, 216, 0.34), transparent 62%); }
+body[data-game="salad"] .aurora-blob.b1 { background: radial-gradient(circle, rgba(132, 204, 22, 0.32), transparent 62%); }
+body[data-game="salad"] .aurora-blob.b2 { background: radial-gradient(circle, rgba(13, 148, 136, 0.32), transparent 62%); }
+body[data-game="telephone"] .aurora-blob.b1 { background: radial-gradient(circle, rgba(34, 211, 238, 0.3), transparent 62%); }
+body[data-game="telephone"] .aurora-blob.b2 { background: radial-gradient(circle, rgba(249, 115, 22, 0.3), transparent 62%); }
 
 /* ---------- TV frame ---------- */
 .tv-frame { position: relative; z-index: 1; height: 100vh; display: flex; flex-direction: column; }

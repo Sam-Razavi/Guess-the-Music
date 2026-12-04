@@ -25,6 +25,7 @@ console.log('# content banks');
     bank(`never have I ever (${L})`, pp.never[L], 50);
     bank(`spy places (${L})`, sp[L], 75);
     bank(`spy cities (${L})`, sp.cities[L], 45);
+    bank(`telephone prompts (${L})`, D('telephone-prompts')[L], 70);
     ok(pp.rather[L].every(x => Array.isArray(x) && x.length === 2 && x[0] && x[1]), `would you rather (${L}): every entry is a pair`);
   }
 }
@@ -44,14 +45,15 @@ ok(!badPh.length, `placeholders match in both languages ${badPh.join(',')}`);
 const used = new Set();
 for (const f of fs.readdirSync(path.join(__dirname, '..', 'public', 'hub', 'js'))) {
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'hub', 'js', f), 'utf8');
-  for (const m of src.matchAll(/'((?:core|hub|ef|gp|pm|ml|mf|spy|team|game)\.[a-zA-Z0-9.]+)'/g)) used.add(m[1]);
+  for (const m of src.matchAll(/'((?:core|hub|ef|gp|pm|ml|mf|spy|team|game|sb|tl)\.[a-zA-Z0-9.]+)'/g)) used.add(m[1]);
 }
 for (const f of fs.readdirSync(path.join(__dirname, '..', 'public', 'hub'))) if (f.endsWith('.html')) {
   for (const m of fs.readFileSync(path.join(__dirname, '..', 'public', 'hub', f), 'utf8').matchAll(/data-t(?:-placeholder)?="([^"]+)"/g)) used.add(m[1]);
 }
 const dyn = [];
-for (const g of ['music', 'esmfamil', 'golpooch', 'pantomime', 'mostlikely', 'mafia', 'spy']) dyn.push(`game.${g}.name`, `game.${g}.tag`);
-for (const g of ['esmfamil', 'golpooch', 'pantomime', 'mostlikely', 'mafia', 'spy']) for (const i of [1, 2, 3]) dyn.push(`${g}.how${i}`);
+for (const g of ['music', 'esmfamil', 'golpooch', 'pantomime', 'mostlikely', 'mafia', 'spy', 'salad', 'telephone']) dyn.push(`game.${g}.name`, `game.${g}.tag`);
+for (const g of ['esmfamil', 'golpooch', 'pantomime', 'mostlikely', 'mafia', 'spy', 'salad', 'telephone']) for (const i of [1, 2, 3]) dyn.push(`${g}.how${i}`);
+for (const r of ['describe', 'oneword', 'act', 'sound', 'statue']) dyn.push(`sb.round.${r}`, `sb.rule.${r}`);
 for (const c of ['name', 'family', 'city', 'country', 'food', 'animal', 'color', 'object', 'fruit', 'flower', 'car', 'job', 'sport', 'movie', 'singer', 'brand', 'body', 'celebrity']) dyn.push(`ef.cat.${c}`);
 for (const r of ['empty', 'letter', 'voted', 'host']) dyn.push(`ef.reason.${r}`);
 for (const t of ['red', 'blue', 'green', 'gold']) dyn.push(`team.${t}`);

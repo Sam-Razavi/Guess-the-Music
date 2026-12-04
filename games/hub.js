@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 
-const ARCADE_GAMES = ['bingo', 'esmfamil', 'golpooch', 'pantomime', 'mostlikely', 'mafia', 'spy', 'draw', 'truths'];
+const ARCADE_GAMES = ['bingo', 'esmfamil', 'golpooch', 'pantomime', 'mostlikely', 'mafia', 'spy', 'draw', 'truths', 'salad', 'telephone'];
 const ALL_GAMES = ['music', ...ARCADE_GAMES];
 const TROPHY_LIMIT = 24;
 // Party points for the night: a game's 1st / 2nd / 3rd place (ties share a place).

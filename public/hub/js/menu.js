@@ -76,6 +76,7 @@
             <p class="qr-url" dir="ltr" data-join-url>${esc(Hub.joinUrl)}</p>
           </div>
           <div class="side-box"><h3>${esc(t('hub.here'))}</h3><div class="who" data-who></div></div>
+          <div class="side-box trophy-side"><h3>🏆 ${esc(t('hub.champions'))}</h3><div class="tc-list"></div></div>
           <p class="hub-tip">${esc(t('hub.voteTip'))}</p>
         </aside>
       </div>`;
@@ -93,11 +94,7 @@
           </div>
           <div class="hc-votes"></div>
           <span class="hc-ribbon">${esc(t('hub.mostWanted'))}</span>
-        </article>`).join('') + `
-        <article class="hub-card trophy-card" style="--i:${HUB_GAMES.length}">
-          <h2 class="tc-title">🏆 ${esc(t('hub.champions'))}</h2>
-          <div class="tc-list"></div>
-        </article>`);
+        </article>`).join(''));
       const top = topVoted(s);
       cards.querySelectorAll('.hub-card[data-game]').forEach(card => {
         const id = card.dataset.game;
@@ -111,7 +108,7 @@
         }
         card.classList.toggle('wanted', top.includes(id));
       });
-      const tc = cards.querySelector('.tc-list');
+      const tc = document.querySelector('.hub-tv .tc-list');
       const tkey = JSON.stringify([s.hub.night, s.hub.trophies.slice(0, 3)]) + Hub.lang;
       if (tc.dataset.k !== tkey) { tc.dataset.k = tkey; tc.innerHTML = nightList(s, 4) + (s.hub.trophies.length ? `<div class="tc-recent">${s.hub.trophies.slice(0, 3).map(tr => `<span>${UI.gameMeta(tr.game).art[0]} <bdi>${esc(tr.names[0])}</bdi></span>`).join('')}</div>` : ''); }
       UI.renderWho(document.querySelector('.hub-tv [data-who]'), s.players);
@@ -197,7 +194,7 @@
     update(s) {
       const grid = document.getElementById('launch-grid');
       Hub.screen(grid, 'v1', () => HUB_GAMES.map(g => `
-        <div class="launch ${['music', 'bingo'].includes(g.id) ? 'featured' : ''}" data-game="${g.id}" style="--g1:${g.grad[0]};--g2:${g.grad[1]}">
+        <div class="launch ${['music', 'bingo', 'telephone'].includes(g.id) ? 'featured' : ''}" data-game="${g.id}" style="--g1:${g.grad[0]};--g2:${g.grad[1]}">
           <span class="l-art">${g.art[0]}</span>
           <span class="l-text"><b>${esc(HUB_STRINGS.en[`game.${g.id}.name`])}</b><span class="fa-name l-fa" dir="rtl">${esc(HUB_STRINGS.fa[`game.${g.id}.name`])}</span><small>${esc(HUB_STRINGS.en[`game.${g.id}.tag`])}</small></span>
           <span class="l-votes"></span>
