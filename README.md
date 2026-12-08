@@ -306,9 +306,44 @@ fine with nothing configured — the setting just won't find any suggestions.
 ### Playing from outside your WiFi
 
 Everything above assumes the TV, host, and every player are on the same home
-WiFi — that's still the default and needs nothing extra. To let a remote
-friend join or to host from somewhere else, put the always-on PC's server
-behind a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
+WiFi — that's still the default and needs nothing extra.
+
+**Recommended: Tailscale Funnel + invite links** (free, no domain, no router
+changes; the game, songs and scores stay on this PC):
+
+1. Install [Tailscale](https://tailscale.com/download) on the PC and sign in
+   (the free Personal plan includes Funnel). Your friends don't need it.
+2. Add to `.env`, then `pm2 restart guess-the-music`:
+   ```
+   REMOTE_PORT=4001
+   REMOTE_URL=https://<this-pc>.<your-tailnet>.ts.net
+   ```
+   (`tailscale status --json` shows the name as `Self.DNSName`.)
+3. Publish that port: `tailscale funnel --bg 4001`. The first time it prints a
+   link to switch Funnel on for your account — open it, approve, done. It
+   stays on across reboots.
+4. On the host page, **🌍 Invite** shows three links: one for players (send it
+   to friends), one for a TV or laptop in another home (it plays its own
+   sound — each place gets one sound screen), and a host link only for you.
+   **Make new links** replaces the keys and cuts off anyone who joined from
+   outside with the old ones.
+
+How it's kept safe (`games/remote.js`): the internet door is a second
+listener bound to `127.0.0.1:REMOTE_PORT`, so nobody on the LAN reaches it
+directly and which door a visitor used can't be faked with headers.
+Everything through it needs a key from an invite link — players and TV
+screens the players key, the host page and `/api` the separate host key —
+and after 60 wrong keys in a minute it refuses every key for a while. The
+keys live in `remote.json` (gitignored) and survive restarts. The home WiFi
+door works exactly as before (`JOIN_PIN` still applies there only).
+
+Playing at a distance: Telephone, Draw It!, Esm-Famil, Two Truths, Who's Most
+Likely and Spy happen on phones; acting games (Pantomime, Salad Bowl) and
+Mafia want a video call too. The music buzzer race isn't fair across homes —
+songs start a second or two apart in different places.
+
+**Alternative: a Cloudflare Tunnel with your own domain.** Put the always-on
+PC's server behind a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
 an outbound-only connection from this PC to Cloudflare's edge, so there's no
 port-forwarding and no exposed IP on your router. The TV itself stays local
 — it's physically HDMI'd into the room, so only `host.html`/`player.html`

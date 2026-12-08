@@ -17,6 +17,8 @@ const http = require('http');
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.TEST_PORT) || 3999;
 const BASE = `http://localhost:${PORT}`;
+// The "play from anywhere" suites open the internet door on another port.
+const REMOTE_ENV = { REMOTE_PORT: String(PORT - 2), REMOTE_URL: 'https://game.example.ts.net' };
 
 const SUITES = [
   { name: 'misc' },                       // EN/FA string parity + late answers
@@ -32,11 +34,13 @@ const SUITES = [
   { name: 'bingo' },                      // Music Bingo
   { name: 'music' },                      // the music game still works next to the hub
   { name: 'buzz' },                       // buzzer acks, buzzing while reconnecting, held events
+  { name: 'remote', env: REMOTE_ENV },    // playing from anywhere: the internet door
   { name: 'switch', browser: true },      // music <-> hub page hand-off
   { name: 'ui', browser: true },          // real clicks on host/phone pages
   { name: 'songs', browser: true },       // editing a song's title / artist / year
   { name: 'buzzui', browser: true },      // the phone's buzzer: finger-down, offline taps, lost answers
   { name: 'lite', browser: true },        // slow-WiFi mode: host updates without the full playlist
+  { name: 'remoteui', browser: true, env: REMOTE_ENV }, // playing from anywhere in real pages
   { name: 'pin', browser: true, env: { JOIN_PIN: '4321' } },
 ];
 
@@ -92,7 +96,7 @@ async function stopServer({ child, dir }) {
 function runSuite(suite) {
   return new Promise((resolve) => {
     const file = path.join(__dirname, suite.name + '.test.js');
-    const p = spawn(process.execPath, [file], { cwd: __dirname, env: { ...process.env, TEST_URL: BASE }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [file], { cwd: __dirname, env: { ...process.env, TEST_URL: BASE, REMOTE_TEST_URL: `http://127.0.0.1:${PORT - 2}` }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     const timer = setTimeout(() => { out += '\n(timed out after 5 minutes)\n'; p.kill(); }, 5 * 60 * 1000);
     const show = (chunk) => {

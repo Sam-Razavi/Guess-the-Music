@@ -30,6 +30,9 @@ KeepAwake.arm();
 // should always take precedence over a stale value from a previous game.
 let currentPin = new URLSearchParams(location.search).get('pin') || localStorage.getItem('gtm_pin') || '';
 
+// 🌍 Invite links for playing from anywhere (remote-links.js).
+if (window.RemoteLinks) RemoteLinks.attach({ socket, mount: document.querySelector('.header-right'), setPin: (p) => { currentPin = p; } });
+
 // fetch() for the /api routes — carries the join PIN (if any) so the server's
 // PIN check on /api applies to the host page too.
 function apiFetch(url, opts = {}) {
@@ -278,6 +281,8 @@ socket.on('addSongWarning', ({ message }) => {
 // More than one TV page open (see games/tv-screens.js): only one plays sound.
 function tvScreensText(t) {
   if (!t || t.count < 2) return '';
+  // Screens in other homes (playing from anywhere) each play their own sound.
+  if (t.places > 1) return `📺 ${t.count} TV screens in ${t.places} places: each place plays its own sound`;
   return `📺 ${t.count} TV screens open: sound plays on ${t.soundIsKiosk ? 'the kiosk' : 'one'} only`;
 }
 // A successful add clears the "Checking…" note once the new row arrives.
@@ -286,6 +291,7 @@ socket.on('state', (st) => {
   const tvsText = tvScreensText(st && st.tvScreens);
   tvsPill.hidden = !tvsText;
   tvsPill.textContent = tvsText;
+  if (window.RemoteLinks) RemoteLinks.update(st && st.remote);
   if (addError.textContent === 'Checking the video…' && !addError.classList.contains('warn')) addError.textContent = '';
 });
 

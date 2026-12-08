@@ -12,3 +12,5 @@ presets.json
 roundstate.json
 hub.json
 playlist.backup*.json
+# The invite-link keys for playing from anywhere (games/remote.js) — secret
+remote.json

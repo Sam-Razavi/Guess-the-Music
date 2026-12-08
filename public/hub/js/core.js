@@ -42,12 +42,16 @@ window.Hub = (function () {
     }
   }
   socket.on('connect', register);
+  // 🌍 Invite links for playing from anywhere (remote-links.js).
+  if (role === 'host' && window.RemoteLinks) RemoteLinks.attach({ socket, mount: document.querySelector('.host-actions'), setPin: (p) => { pin = p; } });
   if (role === 'tv' && window.TvSound) TvSound.attach(socket, { text: () => ({ note: t('core.tvMuted'), button: t('core.tvMutedBtn') }) });
   const quiet = () => role === 'tv' && window.TvSound && !TvSound.on(); // another TV screen has the sound
   socket.on('disconnect', () => document.body.classList.add('offline'));
   socket.on('connect', () => document.body.classList.remove('offline'));
 
   socket.on('registerError', () => {
+    // A TV screen in another home without a (current) invite key: tv-key.js asks for it.
+    if (role === 'tv' && window.TvKey) { TvKey.bad(() => { pin = TvKey.pin; register(); }); return; }
     localStorage.removeItem('gtm_pin');
     pin = '';
     const gate = document.getElementById('pin-gate');
@@ -354,7 +358,8 @@ window.Hub = (function () {
     }
     if (s.activeGame === 'music') { location.replace(musicPage()); return; }
     clockOffset = s.serverNow - Date.now();
-    if (pin) localStorage.setItem('gtm_pin', pin);
+    if (role === 'tv' && window.TvKey) TvKey.ok();
+    else if (pin) localStorage.setItem('gtm_pin', pin);
     const gate = document.getElementById('pin-gate');
     if (gate) gate.hidden = true;
 
@@ -364,8 +369,13 @@ window.Hub = (function () {
     if (tvsPill) {
       const tv = s.tvScreens;
       tvsPill.hidden = !(tv && tv.count > 1);
-      if (tv && tv.count > 1) tvsPill.textContent = `📺 ${tv.count} TV screens open: sound plays on ${tv.soundIsKiosk ? 'the kiosk' : 'one'} only`;
+      if (tv && tv.count > 1) {
+        tvsPill.textContent = tv.places > 1
+          ? `📺 ${tv.count} TV screens in ${tv.places} places: each place plays its own sound`
+          : `📺 ${tv.count} TV screens open: sound plays on ${tv.soundIsKiosk ? 'the kiosk' : 'one'} only`;
+      }
     }
+    if (role === 'host' && window.RemoteLinks) RemoteLinks.update(s.remote);
     if ((role === 'host' ? 'en' : s.language) !== lang) setLanguage(s.language);
     document.documentElement.dataset.theme = s.theme;
     document.body.classList.toggle('fx', !!s.fx);
@@ -413,6 +423,8 @@ window.Hub = (function () {
   return {
     role, socket, myId, register: (id, def) => { views[id] = def; },
     get state() { return state; }, get lang() { return lang; }, get joinUrl() { return joinUrl; },
+    // The join QR code; a TV screen in another home passes its invite key (see tv-key.js).
+    qrSrc: () => '/qr.png' + (role === 'tv' && pin ? `?pin=${encodeURIComponent(pin)}` : ''),
     SEP: '<span class="sep" aria-hidden="true"></span>', signed,
     t, tOther, num, esc, avatar, now, secondsLeft, emit, vibrate, screen, ring, clock, playerName,
     sfx, confetti, stamp, flash, toast, reduceMotion,

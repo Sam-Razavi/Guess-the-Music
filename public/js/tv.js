@@ -2,7 +2,10 @@ const socket = io();
 // See host.js for why this re-registers on every 'connect' rather than once.
 // TvSound (tv-sound.js) says which browser tab this is, so the server can let
 // only one TV screen play sound.
-socket.on('connect', () => socket.emit('register', { role: 'tv', ...TvSound.info() }));
+// TvKey (tv-key.js): the invite key a TV screen in another home needs (ignored at home).
+const registerTv = () => socket.emit('register', { role: 'tv', pin: TvKey.pin, ...TvSound.info() });
+socket.on('connect', registerTv);
+socket.on('registerError', () => TvKey.bad(registerTv));
 TvSound.attach(socket, {
   onChange: () => [player, spare].forEach(p => p && p.__applySound && p.__applySound()),
   text: () => ({ note: t('tvMutedNote', currentLang), button: t('tvMutedButton', currentLang) }),
@@ -92,7 +95,7 @@ document.querySelectorAll('.viz-ring').forEach(ring => {
 let joinHost = '';
 fetch('/join-info').then(r => r.json()).then(({ url }) => {
   document.getElementById('join-url').textContent = url.replace(/^https?:\/\//, '');
-  document.getElementById('qr').src = '/qr.png';
+  document.getElementById('qr').src = TvKey.qr();
   joinHost = url.replace(/^https?:\/\//, '').replace(/\/player\.html$/, '');
   if (latestState) updateHeaderJoinChip(latestState);
 });
@@ -1150,6 +1153,7 @@ socket.on('state', (state) => {
     if (window.__buildId && window.__buildId !== state.buildId) { location.reload(); return; }
     window.__buildId = state.buildId;
   }
+  TvKey.ok(); // getting a state at all means the key (if any was needed) was accepted
   // Another game is on (see games/hub.js): this page belongs to the music game,
   // so hand over to the hub's page for this screen.
   if (state.activeGame && state.activeGame !== 'music') { location.replace('/hub/tv.html' + location.search); return; }

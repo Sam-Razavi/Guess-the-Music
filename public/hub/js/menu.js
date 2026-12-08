@@ -71,7 +71,7 @@
         </section>
         <aside class="hub-side">
           <div class="qr-card tall">
-            <img src="/qr.png" alt="" class="qr">
+            <img src="${Hub.qrSrc()}" alt="" class="qr">
             <span class="eyebrow">${esc(t('core.scan'))}</span>
             <p class="qr-url" dir="ltr" data-join-url>${esc(Hub.joinUrl)}</p>
           </div>

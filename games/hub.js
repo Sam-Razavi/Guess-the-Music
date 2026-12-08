@@ -17,7 +17,7 @@ const TROPHY_LIMIT = 24;
 const PLACE_POINTS = [3, 2, 1];
 const SPIN_MS = 5200;
 
-module.exports = function createHub({ io, state, displayName, broadcastAll, musicIsLive, buildId, file, tvSummary, isSoundTv, markBroken }) {
+module.exports = function createHub({ io, state, displayName, broadcastAll, musicIsLive, buildId, file, tvSummary, remoteInfo, isSoundTv, markBroken }) {
   const hub = load();
   const votes = {}; // playerId -> gameId, while the hub menu is up
 
@@ -125,6 +125,8 @@ module.exports = function createHub({ io, state, displayName, broadcastAll, musi
       },
       // How many TV screens are open (only one plays sound) — host only.
       tvScreens: role === 'host' && tvSummary ? tvSummary() : null,
+      // Invite links for playing from anywhere (games/remote.js) — host only.
+      remote: role === 'host' && remoteInfo ? remoteInfo() : null,
       game: game ? game.payload(role, pid) : null,
     };
   }

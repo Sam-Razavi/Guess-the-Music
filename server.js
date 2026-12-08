@@ -41,6 +41,17 @@ const HUB_FILE = path.join(DATA_DIR, 'hub.json');
 // required for 'tv' — the kiosk display can't interactively supply one.
 const JOIN_PIN = (process.env.JOIN_PIN || '').trim();
 
+// Play from anywhere (games/remote.js): REMOTE_PORT opens a second, key-only door
+// on 127.0.0.1 for a tunnel (Tailscale Funnel) to publish on the internet;
+// REMOTE_URL is the https address the tunnel gives, used in the invite links.
+// Neither set = nothing changes. JOIN_PIN keeps applying to the LAN door only.
+const remote = require('./games/remote')({
+  port: parseInt(process.env.REMOTE_PORT, 10) || 0,
+  url: (process.env.REMOTE_URL || '').trim().replace(/\/+$/, ''),
+  file: path.join(DATA_DIR, 'remote.json'),
+  server,
+});
+
 const DEFAULT_STATS = {
   fastestBuzz: null,          // {name, ms, at} | null — quickest reaction to a round starting, all-time
   mostPointsInRound: null,    // {name, points, at} | null — biggest single correct-answer award, all-time
@@ -115,6 +126,11 @@ app.use(express.json());
 // set they need it too — the host page sends it as x-join-pin. (They used to
 // be open to anyone who could reach the server.) No PIN configured = no check.
 app.use('/api', (req, res, next) => {
+  // Through the internet door only the host key will do.
+  if (remote.isRemote(req)) {
+    if (!remote.check(req.get('x-join-pin'), 'host')) return res.status(401).json({ error: 'Host key required.' });
+    return next();
+  }
   if (JOIN_PIN && req.get('x-join-pin') !== JOIN_PIN) return res.status(401).json({ error: 'Join PIN required.' });
   next();
 });
@@ -880,6 +896,7 @@ function payloadFor(role) {
       playOrder: state.playOrder,
       playFilter: state.playFilter,
       tvScreens: tvScreens ? tvScreens.summary() : null,
+      remote: remote.info(), // invite links for playing from anywhere (null when not set up)
       nextRoundOptions: state.nextRoundOptions,
       // "Double points" reuses the points-per-song pipeline exactly — just
       // overriding the runtime value shown/awarded for this one round. The
@@ -1043,8 +1060,12 @@ async function suggestSongTags(title, artist) {
 
 app.get('/join-info', (req, res) => {
   const ip = getLanIp();
+  // A page opened through the internet door shows the internet address (and
+  // always needs a key) — the LAN address means nothing in someone else's home.
+  const viaRemote = remote.isRemote(req);
   res.json({
-    url: `http://${ip}:${PORT}/player.html`,
+    url: viaRemote ? `${remote.urlFor(req)}/player.html` : `http://${ip}:${PORT}/player.html`,
+    remote: viaRemote,
     // Secondary convenience only — Android Chrome's mDNS support is
     // inconsistent, so the IP-based URL above (and the QR code) stays
     // the reliable one.
@@ -1053,7 +1074,7 @@ app.get('/join-info', (req, res) => {
     // field — deliberately never the PIN value itself, since this route is
     // unauthenticated (anyone who can reach it at all already has the
     // join link, but that's not the same as having the PIN).
-    pinRequired: !!JOIN_PIN,
+    pinRequired: viaRemote || !!JOIN_PIN,
     // Language/theme so a phone that hasn't joined yet (it only receives game
     // state after registering) can already show its join screen in the right
     // language instead of always starting in English.
@@ -1067,12 +1088,21 @@ app.get('/join-info', (req, res) => {
 
 app.get('/qr.png', async (req, res) => {
   const ip = getLanIp();
-  // Unlike /join-info above, the QR code DOES bake the real PIN in (when
-  // set) — it exists specifically for in-person, zero-typing join, and
-  // only people physically in the room scanning the TV screen ever see it.
-  const url = JOIN_PIN
-    ? `http://${ip}:${PORT}/player.html?pin=${encodeURIComponent(JOIN_PIN)}`
-    : `http://${ip}:${PORT}/player.html`;
+  let url;
+  if (remote.isRemote(req)) {
+    // A TV screen in another home shows a QR code for the internet address with
+    // the players' key in it, so people there can scan and play. This route is
+    // public, so it only does that for a page that already holds a key.
+    if (!remote.check(String(req.query.pin || ''), 'tv')) return res.status(403).end();
+    url = `${remote.urlFor(req)}/player.html?pin=${encodeURIComponent(remote.info().key)}`;
+  } else {
+    // Unlike /join-info above, the QR code DOES bake the real PIN in (when
+    // set) — it exists specifically for in-person, zero-typing join, and
+    // only people physically in the room scanning the TV screen ever see it.
+    url = JOIN_PIN
+      ? `http://${ip}:${PORT}/player.html?pin=${encodeURIComponent(JOIN_PIN)}`
+      : `http://${ip}:${PORT}/player.html`;
+  }
   try {
     const png = await QRCode.toBuffer(url, { width: 320, margin: 1, color: { dark: '#16121f', light: '#00000000' } });
     res.type('png').send(png);
@@ -1425,6 +1455,7 @@ hub = require('./games/hub')({
   buildId: BUILD_ID,
   file: HUB_FILE,
   tvSummary: () => tvScreens.summary(),
+  remoteInfo: () => remote.info(),
   isSoundTv: (socket) => tvScreens.isSoundSocket(socket),
   // Music Bingo hit a song the TV can't play: same list the music host's
   // broken-video scanner and the bingo pool both read.
@@ -1497,11 +1528,19 @@ io.on('connection', (socket) => {
     // at all until a correct register call comes in. A small deliberate
     // delay on the failure path is a minimal (not exhaustive) brute-force
     // deterrent, not real rate-limiting.
-    if (JOIN_PIN && (r === 'host' || r === 'player') && pin !== JOIN_PIN) {
+    // Through the internet door (games/remote.js) every role needs an invite
+    // key, TV screens included: host pages the host key, the others either key.
+    // The LAN door keeps the JOIN_PIN rule (TV exempt — the kiosk can't type).
+    const viaRemote = remote.isRemote(socket.request);
+    const pinOk = viaRemote
+      ? remote.check(typeof pin === 'string' ? pin : '', r)
+      : !(JOIN_PIN && (r === 'host' || r === 'player') && pin !== JOIN_PIN);
+    if (!pinOk) {
       setTimeout(() => socket.emit('registerError', { reason: 'badPin' }), 400);
       return;
     }
     role = r;
+    socket.data.remote = viaRemote;
     // Hub pages ('arcade') get the small hub payload in their own rooms instead
     // of the music game's 'state' (which is ~1MB for the host with the playlist).
     const arcade = view === 'arcade';
@@ -1526,7 +1565,8 @@ io.on('connection', (socket) => {
     } else {
       // Before the first state/arcade payload, so a second TV is muted before it
       // ever starts a song.
-      if (role === 'tv') tvScreens.add(socket, { screen, kiosk, fullscreen, visible });
+      // place: a TV in another home gets its own sound (see tv-screens.js).
+      if (role === 'tv') tvScreens.add(socket, { screen, kiosk, fullscreen, visible, place: remote.placeOf(socket.request) });
       if (arcade) hub.sendTo(socket);
       else socket.emit('state', payloadFor(role));
     }
@@ -1535,6 +1575,22 @@ io.on('connection', (socket) => {
 
   socket.on('tv:screen', (info) => tvScreens.update(socket, info));
   socket.on('tv:claimSound', () => tvScreens.claim(socket));
+
+  // "Make new links": new invite keys; everyone who came in through the internet
+  // door with the old ones is sent back to the key screen (except whoever asked,
+  // whose page picks up the new host key from the next update).
+  socket.on('host:remote:newLinks', () => {
+    if (!remote.enabled) return;
+    remote.rotate();
+    for (const s of io.sockets.sockets.values()) {
+      if (s === socket || !s.data.remote) continue;
+      s.emit('registerError', { reason: 'newLinks' });
+      // Closing the transport (not s.disconnect()) lets the page reconnect by
+      // itself — and its old key is then turned away.
+      s.conn.close();
+    }
+    broadcast();
+  });
 
   hub.attach(socket, () => ({ role, playerId }));
 
@@ -2249,6 +2305,9 @@ server.listen(PORT, () => {
   console.log(`  Host control (your phone/laptop): http://${ip}:${PORT}/host.html`);
   console.log(`  Players join:              http://${ip}:${PORT}/player.html`);
   console.log(`\n  (All devices must be on the same WiFi network.)\n`);
+  if (remote.enabled) {
+    remote.listen(() => console.log(`  Play from anywhere: remote door open on 127.0.0.1:${process.env.REMOTE_PORT}${remote.url ? ` -> ${remote.url}` : ' (set REMOTE_URL for the invite links)'}\n`));
+  }
 
   // Best-effort convenience only — mDNS relies on UDP multicast, which some
   // networks/firewalls block. Never let a failure here affect the game.

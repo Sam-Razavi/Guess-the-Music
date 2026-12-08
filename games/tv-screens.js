@@ -14,6 +14,11 @@
 //   3. a screen that fills the whole display (the kiosk launched the old way)
 //   4. a visible screen (a background tab is never picked over one on show)
 //   5. the screen that was opened first
+//
+// ...per PLACE. Playing from anywhere (games/remote.js) puts TV screens in other
+// homes: each place (home = the LAN; another home = one internet address) gets
+// its own sound screen, so everyone hears the music. The overall best screen is
+// the "main" one, whose playback reports the games listen to (isSoundSocket).
 const GRACE_MS = 8000; // a page change (music <-> hub) briefly has no socket
 
 module.exports = function createTvScreens({ io, onChange }) {
@@ -38,9 +43,10 @@ module.exports = function createTvScreens({ io, onChange }) {
     return false;
   }
 
-  function soundScreen() {
+  // The main sound screen (all places), or the one of a single place.
+  function soundScreen(place) {
     let best = null;
-    for (const s of present()) if (!best || better(s, best)) best = s;
+    for (const s of present()) if ((place === undefined || s.place === place) && (!best || better(s, best))) best = s;
     return best;
   }
 
@@ -49,6 +55,8 @@ module.exports = function createTvScreens({ io, onChange }) {
     const sound = soundScreen();
     return {
       count: list.length,
+      places: new Set(list.map(s => s.place)).size,
+      away: list.filter(s => s.place !== 'home').length, // screens in other homes
       soundIsKiosk: !!(sound && (sound.kiosk || sound.fullscreen)),
       soundVisible: !!(sound && sound.visible),
     };
@@ -59,10 +67,11 @@ module.exports = function createTvScreens({ io, onChange }) {
   function sync() {
     const now = Date.now();
     for (const [id, s] of screens) if (s.sockets.size === 0 && now - s.goneAt >= GRACE_MS) screens.delete(id);
-    const sound = soundScreen();
     const count = present(now).length;
+    const soundOf = new Map();
     for (const s of screens.values()) {
-      for (const sid of s.sockets) io.to(sid).emit('tvSound', { sound: s === sound, screens: count });
+      if (!soundOf.has(s.place)) soundOf.set(s.place, soundScreen(s.place));
+      for (const sid of s.sockets) io.to(sid).emit('tvSound', { sound: s === soundOf.get(s.place), screens: count });
     }
     const sum = JSON.stringify(summary());
     if (sum !== lastSummary) { lastSummary = sum; onChange(); }
@@ -87,9 +96,10 @@ module.exports = function createTvScreens({ io, onChange }) {
     const id = cleanId(info.screen, socket);
     let s = screens.get(id);
     if (!s) {
-      s = { id, sockets: new Set(), kiosk: false, fullscreen: false, visible: true, claimedAt: 0, order: ++seq, goneAt: 0 };
+      s = { id, sockets: new Set(), kiosk: false, fullscreen: false, visible: true, claimedAt: 0, order: ++seq, goneAt: 0, place: 'home' };
       screens.set(id, s);
     }
+    if (typeof info.place === 'string' && info.place) s.place = info.place.slice(0, 80);
     if (info.kiosk === true) s.kiosk = true;
     apply(s, info);
     s.sockets.add(socket.id);
@@ -107,9 +117,10 @@ module.exports = function createTvScreens({ io, onChange }) {
   function claim(socket) {
     const s = screens.get(bySocket.get(socket.id));
     if (!s) return;
-    // A click moves the sound; it doesn't stack. Once this screen goes away the
-    // normal order (kiosk, full screen, visible, first opened) decides again.
-    for (const other of screens.values()) other.claimedAt = 0;
+    // A click moves the sound within its place; it doesn't stack. Once this
+    // screen goes away the normal order (kiosk, full screen, visible, first
+    // opened) decides again.
+    for (const other of screens.values()) if (other.place === s.place) other.claimedAt = 0;
     s.claimedAt = Date.now();
     sync();
   }
