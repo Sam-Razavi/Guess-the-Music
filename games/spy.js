@@ -189,6 +189,9 @@ module.exports = function spy(ctx) {
     };
     if (role === 'player' && pid && g.players.includes(pid)) {
       const amSpy = g.spies.includes(pid);
+      // The spy's phone gets no clue at all — not the category, not the word
+      // list — until the round is over or they're picking their guess.
+      if (amSpy && !over && !guessing) { base.cat = null; base.board = []; }
       base.me = {
         spy: amSpy,
         word: amSpy ? null : g.word,

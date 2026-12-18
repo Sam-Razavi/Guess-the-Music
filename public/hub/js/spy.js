@@ -119,7 +119,7 @@
       const card = `<button class="mf-card spy-card ${showCard ? 'open' : ''} ${me.spy ? 'bad' : ''}" id="spy-card">
         <span class="mf-card-front"><span class="mf-card-ico">🂠</span><b>${esc(t('mf.tapReveal'))}</b></span>
         <span class="mf-card-face">${me.spy
-          ? `<span class="mf-card-ico">🕵️</span><b>${esc(t('spy.youAreSpy'))}</b><small>${esc(t('spy.spyHint', { cat: catLabel(g.cat) }))}</small>${me.fellowSpies.length ? `<span class="mf-team">${esc(t('spy.fellow'))}: ${esc(me.fellowSpies.join(', '))}</span>` : ''}`
+          ? `<span class="mf-card-ico">🕵️</span><b>${esc(t('spy.youAreSpy'))}</b><small>${esc(t('spy.spyHint'))}</small>${me.fellowSpies.length ? `<span class="mf-team">${esc(t('spy.fellow'))}: ${esc(me.fellowSpies.join(', '))}</span>` : ''}`
           : `<span class="mf-card-ico">${CAT_EMOJI[g.cat]}</span><small>${esc(catLabel(g.cat))}</small><b dir="auto">${esc(me.word)}</b><small>${esc(t('spy.wordHint'))}</small>`}</span></button>`;
       if (st === 'cards') {
         Hub.screen(el, 'cards' + g.round + showCard + me.seen + Hub.lang, `<div class="mf-ph-roles"><h2>${esc(t('spy.yourCard'))}</h2>${card}
