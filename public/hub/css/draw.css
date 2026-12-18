@@ -46,12 +46,22 @@ html[dir="rtl"] .dr-slot { font-family: "Vazirmatn", sans-serif; }
 .dr-bubble span { min-width: 0; overflow-wrap: anywhere; }
 .dr-bubble.new { animation: rise-in 0.35s var(--ease-out) both; }
 
+/* Many guessers: compact rows from 6 names, two columns from 9 (draw.js density()). */
+.dr-stage[data-dense="2"] { grid-template-columns: minmax(0, 1fr) 27rem; }
+.dr-stage[data-dense="1"] .dr-gots, .dr-stage[data-dense="2"] .dr-gots { gap: 0.25rem; }
+.dr-stage[data-dense="2"] .dr-gots { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 0.4rem; }
+.dr-stage[data-dense="1"] .dr-got, .dr-stage[data-dense="2"] .dr-got { font-size: 0.92rem; gap: 0.4rem; padding: 0.15rem 0.6rem 0.15rem 0.2rem; }
+.dr-stage[data-dense="2"] .dr-got .dr-first { font-size: 0.9rem; }
+.dr-stage[data-dense="1"] .dr-side:not(.dr-answer) .ring, .dr-stage[data-dense="2"] .dr-side:not(.dr-answer) .ring { width: 5rem; height: 5rem; }
+.dr-feed { min-height: 4.5rem; }
+
 .dr-answer { justify-content: center; text-align: center; }
+.dr-answer-in { display: flex; flex-direction: column; align-items: stretch; gap: 0.7rem; }
+.dr-stage[data-dense="2"] .dr-answer .dr-got { text-align: start; }
 .dr-word-big { font-family: var(--font-poster); font-weight: var(--poster-weight); font-size: calc(3.6rem * var(--poster-scale)); line-height: 1.05; color: var(--gold); display: flex;
   align-items: center; justify-content: center; flex-wrap: wrap; animation: pop-in 0.7s var(--ease-spring) 0.2s both; }
 .dr-verdict { font-weight: 800; font-size: 1.2rem; }
 .dr-next { color: var(--text-muted); font-weight: 700; }
-.dr-answer .dr-gots { max-height: 40%; overflow: hidden; }
 
 /* ---- TV: choosing ---- */
 .dr-choosing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; text-align: center; padding-bottom: 2rem; }
@@ -63,18 +73,23 @@ html[dir="rtl"] .dr-slot { font-family: "Vazirmatn", sans-serif; }
 .dr-choosing .ring { width: 6rem; height: 6rem; }
 
 /* ---- TV: final ---- */
-.dr-final { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: center; }
-.dr-final-left { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; min-width: 0; }
+/* Both halves are held to the screen's height: the left one is zoomed down if a big
+   party's names don't fit (draw.js fitInside), the gallery picks its own column count. */
+.dr-final { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: stretch; min-height: 0; overflow: hidden; }
+.dr-final-left { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; overflow: hidden; }
+.dr-final-in { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; }
 .dr-final-left .podium { zoom: 0.78; margin-top: 2.2rem; } /* room for the crown */
 .dr-final-left .podium-rest { zoom: 0.85; } /* the podium is drawn for the full screen; here it gets half */
-.dr-final-right { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; align-self: stretch; justify-content: center; }
-.dr-final-right h2 { font-family: var(--font-poster); font-weight: var(--poster-weight); font-size: calc(2.2rem * var(--poster-scale)); }
-.dr-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 12rem)); justify-content: center; gap: 1rem 0.9rem; }
+.dr-final-right { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; min-height: 0; }
+.dr-final-right h2 { flex: none; font-family: var(--font-poster); font-weight: var(--poster-weight); font-size: calc(2.2rem * var(--poster-scale)); }
+.dr-gallery { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 12rem)); justify-content: center;
+  align-content: center; gap: 1rem 0.9rem; }
 .dr-thumb { margin: 0; padding: 0.45rem 0.45rem 0.35rem; background: #fff; border-radius: 0.5rem; color: #1f2937; transform: rotate(var(--r));
   box-shadow: 0 0.8rem 1.6rem -0.6rem rgba(0, 0, 0, 0.5); animation: dr-hang 0.6s var(--ease-spring) both; animation-delay: calc(0.4s + var(--i) * 0.12s); }
 @keyframes dr-hang { from { opacity: 0; transform: translateY(-2rem) rotate(calc(var(--r) * 4)); } to { opacity: 1; transform: rotate(var(--r)); } }
 .dr-thumb canvas { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 0.2rem; }
-.dr-thumb figcaption { display: flex; flex-direction: column; align-items: center; line-height: 1.2; padding-top: 0.3rem; }
+.dr-thumb figcaption { display: flex; flex-direction: column; align-items: center; line-height: 1.2; padding-top: 0.3rem; min-width: 0; }
+.dr-thumb figcaption b, .dr-thumb figcaption small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dr-thumb figcaption b { font-size: 0.95rem; }
 .dr-thumb figcaption small { font-size: 0.75rem; color: #6b7280; }
 .dr-awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }

@@ -158,8 +158,28 @@
 
   function guessedList(g, withPts) {
     if (!g.guessed.length) return `<p class="muted dr-none">${esc(t('dr.nobodyYet'))}</p>`;
-    return g.guessed.map((x, i) => `<div class="dr-got" style="--i:${i}">${i === 0 ? '<span class="dr-first">🥇</span>' : ''}${avatar(x.name)}<b>${esc(x.name)}</b>${withPts ? Hub.signed(x.pts) : ''}</div>`).join('');
+    return g.guessed.map((x, i) => `<div class="dr-got" style="--i:${i}">${i === 0 ? '<span class="dr-first">🥇</span>' : ''}${avatar(x.name)}<b><bdi>${esc(x.name)}</bdi></b>${withPts ? Hub.signed(x.pts) : ''}</div>`).join('');
   }
+  // How tightly the TV packs the "got it" list: roomy for a few names,
+  // compact from 6, two columns from 9 — so a big party still fits the screen.
+  const density = (n) => (n >= 9 ? '2' : n >= 6 ? '1' : '0');
+
+  // Shrinks an element (CSS zoom) until its content fits the space it has.
+  function fitInside(box, inner) {
+    if (!box || !inner) return;
+    inner.style.zoom = '';
+    const avail = box.clientHeight;
+    const need = inner.scrollHeight;
+    if (avail > 0 && need > avail) inner.style.zoom = String(Math.max(0.45, (avail / need) * 0.98));
+  }
+  // Fit now, again once the web fonts are in (they change text widths), and on resize.
+  let refit = null;
+  function fitSoon(fn) {
+    refit = fn;
+    fn();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (refit === fn) fn(); });
+  }
+  window.addEventListener('resize', () => { if (refit) refit(); });
 
   // =============== TV ===============
   const seenGuessed = new Set();
@@ -217,6 +237,7 @@
         const gk = g.guessed.map(x => x.id).join();
         if (gots.dataset.k !== gk) {
           gots.dataset.k = gk;
+          el.querySelector('.dr-stage').dataset.dense = density(g.guessed.length);
           gots.innerHTML = guessedList(g, true);
           for (const x of g.guessed) if (!seenGuessed.has(x.id)) { seenGuessed.add(x.id); Hub.sfx.chime(); }
         }
@@ -234,21 +255,22 @@
       if (st === 'reveal') {
         const everyone = g.guessed.length && g.guessed.length >= g.guesserCount;
         const artistPts = g.turnPoints[g.drawer.id] || 0;
-        if (Hub.screen(el, 'r' + g.turnId, `<div class="dr-stage reveal">
+        if (Hub.screen(el, 'r' + g.turnId, `<div class="dr-stage reveal" data-dense="${density(g.guessed.length)}">
             <section class="dr-main">
               <div class="dr-head"><p class="eyebrow">${esc(t('dr.turnOf', { n: num(g.turnNo), of: num(g.totalTurns) }))} ${Hub.SEP} 🎨 ${esc(t('dr.byArtist', { name: g.drawer.name }))}</p></div>
               <div class="dr-frame"><canvas class="dr-canvas"></canvas></div>
             </section>
-            <aside class="dr-side dr-answer">
+            <aside class="dr-side dr-answer"><div class="dr-answer-in">
               <p class="eyebrow">${esc(t('dr.itWas'))}</p>
               <h1 class="dr-word-big" dir="auto">${esc(g.word || '')}${x2(g)}</h1>
               <p class="dr-verdict">${esc(!g.guessed.length ? t('dr.nobodyGot') : everyone ? t('dr.everyoneGotIt') : t('dr.rightN', { n: num(g.guessed.length) }))}</p>
               <div class="dr-gots">${g.guessed.length ? guessedList(g, true) : ''}</div>
               ${artistPts ? `<div class="dr-got artist">🎨 ${avatar(g.drawer.name)}<b>${esc(g.drawer.name)}</b>${Hub.signed(artistPts)}</div>` : ''}
               ${g.nextAt ? `<p class="dr-next">${esc(t('dr.nextIn'))} <span data-ends="${g.nextAt}"></span></p>` : ''}
-            </aside>
+            </div></aside>
           </div>`)) {
           attachPaper(el).replay();
+          fitSoon(() => fitInside(el.querySelector('.dr-answer'), el.querySelector('.dr-answer-in')));
           if (g.guessed.length) { Hub.sfx.fanfare(); Hub.confetti(everyone ? 90 : 40); } else Hub.sfx.buzzer();
         }
         return;
@@ -256,11 +278,11 @@
       if (st === 'final') {
         askGallery(g);
         if (Hub.screen(el, 'final' + Hub.lang, `<div class="final-screen dr-final">
-            <section class="dr-final-left">
+            <section class="dr-final-left"><div class="dr-final-in">
               <p class="eyebrow">${esc(t('core.gameOver'))}</p>
               ${UI.podium(g.standings, r => r.points, r => r.name)}
               <div class="dr-awards">${awardsHtml(g)}</div>
-            </section>
+            </div></section>
             <section class="dr-final-right">
               <h2>🖼️ ${esc(t('dr.gallery'))}</h2>
               <div class="dr-gallery" id="dr-gallery"></div>
@@ -270,25 +292,56 @@
           Hub.confetti(150);
           Hub.sfx.fanfare();
           renderTvGallery();
+          fitSoon(fitFinal);
         }
       }
     },
   };
   function awardsHtml(g) {
     const a = g.awards || {};
-    const list = Hub.lang === 'fa' ? '، ' : ', ';
+    const sep = Hub.lang === 'fa' ? '، ' : ', ';
+    // A big tie would make one endless line: name three, then "+N".
+    const names = (list) => `<span class="dr-award-names">${list.slice(0, 3).map(n => `<bdi>${esc(n)}</bdi>`).join(sep)}${list.length > 3 ? ` <bdi dir="ltr">+${num(list.length - 3)}</bdi>` : ''}</span>`;
     return [
-      a.artist ? `<span class="dr-award">🎨 <b>${esc(t('dr.bestArtist'))}</b> ${esc(a.artist.names.join(list))} <small>${esc(t('dr.rightN', { n: num(a.artist.n) }))}</small></span>` : '',
-      a.eye ? `<span class="dr-award">👁️ <b>${esc(t('dr.sharpEye'))}</b> ${esc(a.eye.names.join(list))} <small>${esc(t('dr.firstsN', { n: num(a.eye.n) }))}</small></span>` : '',
+      a.artist ? `<span class="dr-award">🎨 <b>${esc(t('dr.bestArtist'))}</b> ${names(a.artist.names)} <small>${esc(t('dr.rightN', { n: num(a.artist.n) }))}</small></span>` : '',
+      a.eye ? `<span class="dr-award">👁️ <b>${esc(t('dr.sharpEye'))}</b> ${names(a.eye.names)} <small>${esc(t('dr.firstsN', { n: num(a.eye.n) }))}</small></span>` : '',
     ].join('');
   }
   function renderTvGallery() {
     const box = document.getElementById('dr-gallery');
     if (!box || !art.gallery) return;
-    const items = art.gallery.slice(-8);
+    const items = art.gallery.slice(-12); // everything the server kept (the last 12 drawings)
     box.innerHTML = items.map((x, i) => `<figure class="dr-thumb" style="--i:${i};--r:${(i % 2 ? 1 : -1) * (1 + (i % 3))}deg">
-        <canvas></canvas><figcaption><b dir="auto">${esc(x.word)}</b><small>${esc(t('dr.byArtist', { name: x.by }))}</small></figcaption></figure>`).join('');
+        <canvas></canvas><figcaption><b dir="auto">${esc(x.word)}</b><small dir="auto">${esc(t('dr.byArtist', { name: x.by }))}</small></figcaption></figure>`).join('');
     box.querySelectorAll('canvas').forEach((c, i) => thumb(c, items[i].strokes));
+    layoutGallery();
+  }
+  // Picks the number of columns that gives the biggest pictures that still all
+  // fit in the space the gallery has (1 drawing or 12, 720p or 4K).
+  function layoutGallery() {
+    const box = document.getElementById('dr-gallery');
+    if (!box) return;
+    const n = box.children.length;
+    if (!n) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const W = box.clientWidth, Hh = box.clientHeight;
+    if (!W || !Hh) return;
+    const gapX = 0.9 * rem, gapY = 1 * rem;
+    const padX = 0.9 * rem, padY = 0.8 * rem, cap = 2.4 * rem; // white border + caption under the picture
+    const tilt = 1.04; // the pictures hang a little crooked
+    let best = { size: 0, cols: 1 };
+    for (let c = 1; c <= n; c++) {
+      const rows = Math.ceil(n / c);
+      const colW = (W - (c - 1) * gapX) / c / tilt - padX;
+      const rowH = (Hh - (rows - 1) * gapY) / rows / tilt - padY - cap;
+      const size = Math.min(colW, rowH / 0.75, 11 * rem);
+      if (size > best.size) best = { size, cols: c };
+    }
+    box.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.max(40, Math.floor(best.size + padX))}px)`;
+  }
+  function fitFinal() {
+    fitInside(document.querySelector('.dr-final-left'), document.querySelector('.dr-final-in'));
+    layoutGallery();
   }
 
   // =============== phone ===============
