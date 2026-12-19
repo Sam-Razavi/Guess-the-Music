@@ -22,7 +22,9 @@ html[dir="rtl"] .tl-flow i, html[dir="rtl"] .tl-arrow, html[dir="rtl"] .tl-verdi
 .tl-wire ellipse { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 3; stroke-dasharray: 10 12; vector-effect: non-scaling-stroke; animation: tl-wire 30s linear infinite; }
 html[data-theme="light"] .tl-wire ellipse { stroke: rgba(0, 0, 0, 0.18); }
 @keyframes tl-wire { to { stroke-dashoffset: -440; } }
-.tl-seat { position: absolute; left: calc(50% + cos(var(--a)) * 43%); top: calc(50% + sin(var(--a)) * 36%); transform: translate(-50%, -50%);
+/* `translate`, not `transform`: the chip-in entrance animation (fill-mode both) owns `transform`
+   and its end state (none) used to wipe out the centring, shifting every seat right and down. */
+.tl-seat { position: absolute; left: calc(50% + cos(var(--a)) * 43%); top: calc(50% + sin(var(--a)) * 36%); translate: -50% -50%;
   display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: 8rem; text-align: center; animation: chip-in 0.5s var(--ease-spring) both; animation-delay: calc(var(--i) * 0.05s); }
 .tl-seat-av { font-size: 2.2rem; transition: box-shadow 0.4s, filter 0.4s; }
 .tl-seat-name { font-weight: 800; font-size: 0.95rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

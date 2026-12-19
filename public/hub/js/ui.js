@@ -205,6 +205,39 @@ window.UI = (function () {
     KeepAwake.arm();
   }
 
+  // TV lobbies: with team boxes and a dozen players the main column (art, title, rules, teams,
+  // settings) can be taller than the screen. Each column is zoomed down just enough to fit the
+  // lobby box (CSS zoom: the columns' entrance animation owns `transform`). Re-checked whenever the
+  // page content changes, on resize, when an image (the QR) loads and once the fonts are in.
+  function fitLobbies() {
+    document.querySelectorAll('.tv-lobby').forEach(lob => {
+      const root = lob.closest('.game-root') || lob.parentElement;
+      const cs = getComputedStyle(lob);
+      const avail = Math.min(lob.clientHeight, root.clientHeight) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      for (const col of lob.children) {
+        col.style.zoom = '';
+        const need = col.offsetHeight;
+        if (avail > 0 && need > avail) col.style.zoom = String(Math.max(0.5, (avail / need) * 0.98));
+      }
+    });
+  }
+  let fitQueued = false;
+  function queueFit() {
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(() => { fitQueued = false; fitLobbies(); });
+  }
+  function watchLobbies() {
+    // Only childList/characterData: the zoom itself is a style attribute change and must not re-trigger.
+    new MutationObserver(queueFit).observe(document.body, { childList: true, subtree: true, characterData: true });
+    window.addEventListener('resize', queueFit);
+    document.addEventListener('load', queueFit, true);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
+    queueFit();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchLobbies);
+  else watchLobbies();
+
   return {
     TEAM_ART, teamName, teamBadge, gameMeta, art, tvLobby, renderWho, phoneLobby, podium,
     hostField, numberInput, toggle, bindSettings, syncSettings, teamEditor, bindTeamEditor, bindEmits, hostRoster,
